@@ -1,3 +1,4 @@
+{-# LANGUAGE CPP #-}
 {-# LANGUAGE TemplateHaskell #-}
 -- | Entry point for the MCP server.
 --
@@ -100,12 +101,25 @@ serverInfo = McpServerInfo
   }
 
 -- | Build MCP handlers from a database ref and regeneration state.
+#if MIN_VERSION_mcp_server(0,4,0)
+handlers :: IORef (Maybe Hoogle.Database) -> TVar RegenState -> McpServerHandlers
+#else
 handlers :: IORef (Maybe Hoogle.Database) -> TVar RegenState -> McpServerHandlers IO
+#endif
 handlers databaseRef regenStateVar = McpServerHandlers
   { prompts = Nothing
   , resources = Nothing
+#if MIN_VERSION_mcp_server(0,4,0)
+  , resourceTemplates = Nothing
+  , completions = Nothing
+#endif
   , tools = Just $(deriveToolHandlerWithDescription ''HoogleTool 'toolHandler toolDescriptions)
   }
   where
+#if MIN_VERSION_mcp_server(0,4,0)
+    toolHandler :: context -> HoogleTool -> IO Content
+    toolHandler _ tool = ContentText <$> handleTool databaseRef regenStateVar tool
+#else
     toolHandler :: HoogleTool -> IO Content
     toolHandler tool = ContentText <$> handleTool databaseRef regenStateVar tool
+#endif
